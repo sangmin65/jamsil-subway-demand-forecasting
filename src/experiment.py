@@ -32,11 +32,18 @@ def require_review(config):
 
 def environment():
     import tensorflow as tf
+    # Submitted ZIPs do not contain .git; missing provenance is not a training error.
+    git_commit, git_dirty = None, None
+    if (ROOT / '.git').exists():
+        try:
+            git_commit = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True, stderr=subprocess.DEVNULL).strip()
+            git_dirty = bool(subprocess.check_output(['git', 'status', '--porcelain'], cwd=ROOT, text=True, stderr=subprocess.DEVNULL).strip())
+        except (OSError, subprocess.CalledProcessError):
+            pass
     return {"python": platform.python_version(), "platform": platform.platform(),
             "devices": [{"name": d.name, "type": d.device_type} for d in tf.config.list_physical_devices()],
             "packages": {p: importlib.metadata.version(p) for p in ("tensorflow", "keras", "scikit-learn", "pandas", "numpy")},
-            "git_commit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
-            "git_dirty": bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT, text=True).strip())}
+            "git_commit": git_commit, "git_dirty": git_dirty}
 
 
 def note_statuses(path):
